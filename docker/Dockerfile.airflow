@@ -1,0 +1,138 @@
+# Dockerfile for Airflow with Financial Services Dependencies
+# Most popular containerization pattern for data pipelines
+
+FROM apache/airflow:2.8.0-python3.9
+
+# Switch to root for system packages
+USER root
+
+# Install system dependencies (common for financial data processing)
+RUN apt-get update && apt-get install -y \
+    gcc \
+    g++ \
+    unixodbc-dev \
+    freetds-dev \
+    freetds-bin \
+    tdsodbc \
+    curl \
+    gnupg \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/*
+
+# Install ODBC drivers for database connections (common in financial institutions)
+RUN curl https://packages.microsoft.com/keys/microsoft.asc | apt-key add - \
+    && curl https://packages.microsoft.com/config/debian/11/prod.list > /etc/apt/sources.list.d/mssql-release.list \
+    && apt-get update \
+    && ACCEPT_EULA=Y apt-get install -y msodbcsql17 \
+    && apt-get clean
+
+# Install Oracle Instant Client (very common in financial services)
+RUN mkdir -p /opt/oracle \
+    && cd /opt/oracle \
+    && curl -O https://download.oracle.com/otn_software/linux/instantclient/instantclient-basiclite-linuxx64.zip \
+    && unzip instantclient-basiclite-linuxx64.zip \
+    && rm instantclient-basiclite-linuxx64.zip
+
+# Set environment variables for Oracle
+ENV LD_LIBRARY_PATH=/opt/oracle/instantclient_21_8:$LD_LIBRARY_PATH
+ENV PATH=/opt/oracle/instantclient_21_8:$PATH
+
+# Switch back to airflow user
+USER airflow
+
+# Copy requirements file
+COPY requirements.txt /requirements.txt
+
+# Install Python dependencies
+RUN pip install --no-cache-dir -r /requirements.txt
+
+# Install additional financial services packages
+RUN pip install --no-cache-dir \
+    # Database connectors (most popular)
+    apache-airflow-providers-postgres==5.7.1 \
+    apache-airflow-providers-snowflake==5.1.1 \
+    apache-airflow-providers-oracle==3.9.0 \
+    apache-airflow-providers-microsoft-mssql==3.5.0 \
+    # Cloud providers (most popular)
+    apache-airflow-providers-amazon==8.13.0 \
+    apache-airflow-providers-google==10.10.1 \
+    apache-airflow-providers-microsoft-azure==6.2.1 \
+    # Data processing (most popular)
+    apache-airflow-providers-databricks==4.7.0 \
+    apache-airflow-providers-spark==4.3.0 \
+    # Monitoring (most popular)
+    apache-airflow-providers-datadog==3.4.0 \
+    apache-airflow-providers-slack==7.3.0 \
+    # Security & Secrets (most popular)
+    apache-airflow-providers-hashicorp==3.5.0 \
+    # File transfer (common in financial services)
+    apache-airflow-providers-sftp==4.6.0 \
+    apache-airflow-providers-ftp==3.5.0 \
+    # HTTP/API (essential for external integrations)
+    apache-airflow-providers-http==4.6.0 \
+    # Data quality (critical for financial data)
+    great-expectations==0.18.8 \
+    # Financial data libraries
+    pandas==2.1.4 \
+    numpy==1.24.4 \
+    pyarrow==14.0.2 \
+    # Security libraries
+    cryptography==41.0.8 \
+    # ML libraries (for risk scoring)
+    scikit-learn==1.3.2 \
+    xgboost==2.0.2 \
+    # Kafka (for real-time streaming)
+    kafka-python==2.0.2 \
+    # Monitoring
+    datadog==0.48.0 \
+    prometheus-client==0.19.0
+
+# Create directories for custom modules
+USER root
+RUN mkdir -p /opt/airflow/plugins \
+    && mkdir -p /opt/airflow/dags \
+    && mkdir -p /opt/airflow/config \
+    && mkdir -p /opt/airflow/scripts \
+    && chown -R airflow:airflow /opt/airflow
+
+USER airflow
+
+# Copy custom configurations
+COPY airflow/config/ /opt/airflow/config/
+COPY scripts/ /opt/airflow/scripts/
+
+# Set additional environment variables
+ENV AIRFLOW__CORE__LOAD_EXAMPLES=False
+ENV AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION=True
+ENV AIRFLOW__WEBSERVER__EXPOSE_CONFIG=True
+ENV AIRFLOW__WEBSERVER__RBAC=True
+ENV AIRFLOW__CORE__SECURITY=True
+ENV AIRFLOW__CORE__ENCRYPT_S3_LOGS=True
+ENV AIRFLOW__LOGGING__REMOTE_LOGGING=True
+ENV AIRFLOW__LOGGING__REMOTE_BASE_LOG_FOLDER=s3://financial-airflow-logs
+ENV AIRFLOW__CORE__FERNET_KEY=your_fernet_key_here
+
+# Financial services specific configurations
+ENV AIRFLOW__CORE__MAX_ACTIVE_RUNS_PER_DAG=1
+ENV AIRFLOW__CORE__PARALLELISM=32
+ENV AIRFLOW__CORE__DAG_CONCURRENCY=16
+ENV AIRFLOW__CORE__MAX_ACTIVE_TASKS_PER_DAG=16
+ENV AIRFLOW__SCHEDULER__CATCHUP_BY_DEFAULT=False
+ENV AIRFLOW__SCHEDULER__DAG_DIR_LIST_INTERVAL=300
+ENV AIRFLOW__SCHEDULER__MIN_FILE_PROCESS_INTERVAL=30
+
+# Security configurations (important for financial services)
+ENV AIRFLOW__WEBSERVER__SESSION_TIMEOUT_MINUTES=30
+ENV AIRFLOW__CORE__HIDE_SENSITIVE_VAR_CONN_FIELDS=True
+ENV AIRFLOW__WEBSERVER__WORKERS=4
+ENV AIRFLOW__WEBSERVER__WORKER_TIMEOUT=120
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=30s --start-period=5s --retries=3 \
+    CMD curl -f http://localhost:8080/health || exit 1
+
+# Set working directory
+WORKDIR /opt/airflow
+
+# Default command
+CMD ["airflow", "webserver"]

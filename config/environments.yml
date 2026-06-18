@@ -1,0 +1,370 @@
+# Environment Configuration Management
+# Most popular pattern for multi-environment data pipelines
+
+# Development Environment
+development:
+  # Infrastructure
+  aws:
+    region: "us-east-1"
+    s3_bucket: "financial-data-lake-dev"
+    kms_key_alias: "alias/financial-data-dev"
+  
+  # Airflow Configuration
+  airflow:
+    host: "http://localhost:8080"
+    s3_bucket: "financial-airflow-dev"
+    executor: "LocalExecutor"
+    max_active_runs: 1
+    catchup: false
+    email_alerts: false
+  
+  # Databricks Configuration  
+  databricks:
+    host: "https://dev.cloud.databricks.com"
+    cluster_name: "financial-pipeline-dev"
+    node_type: "i3.large"
+    num_workers: 1
+    auto_termination_minutes: 30
+    spark_version: "13.3.x-scala2.12"
+  
+  # Database Connections
+  databases:
+    snowflake:
+      account: "dev-account"
+      warehouse: "DEV_WH"
+      database: "FINANCIAL_DEV"
+      schema: "CREDIT_RISK"
+    
+    postgres:
+      host: "localhost"
+      port: 5432
+      database: "financial_dev"
+      schema: "public"
+  
+  # External APIs
+  apis:
+    credit_bureaus:
+      experian:
+        base_url: "https://sandbox.experian.com/api"
+        timeout_seconds: 30
+        retry_attempts: 3
+      equifax:
+        base_url: "https://sandbox.equifax.com/api"
+        timeout_seconds: 30
+        retry_attempts: 3
+    
+    open_banking:
+      plaid:
+        base_url: "https://sandbox.plaid.com"
+        environment: "sandbox"
+      yodlee:
+        base_url: "https://sandbox.api.yodlee.com"
+        environment: "sandbox"
+  
+  # Data Quality Thresholds
+  data_quality:
+    completeness_threshold: 0.90
+    accuracy_threshold: 0.95
+    timeliness_threshold_hours: 4
+    freshness_threshold_hours: 24
+  
+  # GDPR Configuration
+  gdpr:
+    default_retention_days: 365
+    anonymization_enabled: true
+    consent_required_regions: ["EU", "UK"]
+    data_residency_enforcement: false
+  
+  # Monitoring
+  monitoring:
+    datadog:
+      enabled: false
+      api_key_secret: "datadog-api-key-dev"
+    
+    slack:
+      enabled: true
+      webhook_secret: "slack-webhook-dev"
+      channel: "#data-eng-dev"
+    
+    email_alerts:
+      enabled: false
+      recipients: ["dev-team@company.com"]
+
+# Staging Environment  
+staging:
+  # Infrastructure
+  aws:
+    region: "us-east-1"
+    s3_bucket: "financial-data-lake-staging"
+    kms_key_alias: "alias/financial-data-staging"
+  
+  # Airflow Configuration
+  airflow:
+    host: "https://staging-airflow.company.com"
+    s3_bucket: "financial-airflow-staging"
+    executor: "CeleryExecutor"
+    max_active_runs: 2
+    catchup: false
+    email_alerts: true
+  
+  # Databricks Configuration
+  databricks:
+    host: "https://staging.cloud.databricks.com"
+    cluster_name: "financial-pipeline-staging"
+    node_type: "i3.xlarge"
+    num_workers: 2
+    auto_termination_minutes: 60
+    spark_version: "13.3.x-scala2.12"
+  
+  # Database Connections
+  databases:
+    snowflake:
+      account: "staging-account"
+      warehouse: "STAGING_WH"
+      database: "FINANCIAL_STAGING" 
+      schema: "CREDIT_RISK"
+    
+    postgres:
+      host: "staging-postgres.company.com"
+      port: 5432
+      database: "financial_staging"
+      schema: "public"
+  
+  # External APIs (Production URLs but test credentials)
+  apis:
+    credit_bureaus:
+      experian:
+        base_url: "https://api.experian.com"
+        timeout_seconds: 15
+        retry_attempts: 5
+      equifax:
+        base_url: "https://api.equifax.com" 
+        timeout_seconds: 15
+        retry_attempts: 5
+    
+    open_banking:
+      plaid:
+        base_url: "https://production.plaid.com"
+        environment: "development"
+      yodlee:
+        base_url: "https://api.yodlee.com"
+        environment: "sandbox"
+  
+  # Data Quality Thresholds (Stricter)
+  data_quality:
+    completeness_threshold: 0.95
+    accuracy_threshold: 0.98
+    timeliness_threshold_hours: 2
+    freshness_threshold_hours: 12
+  
+  # GDPR Configuration
+  gdpr:
+    default_retention_days: 365
+    anonymization_enabled: true
+    consent_required_regions: ["EU", "UK"]
+    data_residency_enforcement: true
+  
+  # Monitoring
+  monitoring:
+    datadog:
+      enabled: true
+      api_key_secret: "datadog-api-key-staging"
+    
+    slack:
+      enabled: true
+      webhook_secret: "slack-webhook-staging"
+      channel: "#data-eng-staging"
+    
+    email_alerts:
+      enabled: true
+      recipients: ["staging-alerts@company.com"]
+
+# Production Environment
+production:
+  # Infrastructure
+  aws:
+    region: "us-east-1"
+    s3_bucket: "financial-data-lake-prod"
+    kms_key_alias: "alias/financial-data-prod"
+    backup_region: "us-west-2"
+  
+  # Airflow Configuration
+  airflow:
+    host: "https://prod-airflow.company.com"
+    s3_bucket: "financial-airflow-prod"
+    executor: "KubernetesExecutor"
+    max_active_runs: 1
+    catchup: false
+    email_alerts: true
+    sla_miss_callback: true
+  
+  # Databricks Configuration
+  databricks:
+    host: "https://prod.cloud.databricks.com"
+    cluster_name: "financial-pipeline-prod"
+    node_type: "i3.2xlarge"
+    num_workers: 4
+    auto_termination_minutes: 120
+    spark_version: "13.3.x-scala2.12"
+    high_availability: true
+  
+  # Database Connections
+  databases:
+    snowflake:
+      account: "prod-account"
+      warehouse: "PROD_WH"
+      database: "FINANCIAL_PROD"
+      schema: "CREDIT_RISK"
+      backup_enabled: true
+    
+    postgres:
+      host: "prod-postgres.company.com"
+      port: 5432
+      database: "financial_prod"
+      schema: "public"
+      read_replica_enabled: true
+  
+  # External APIs (Production)
+  apis:
+    credit_bureaus:
+      experian:
+        base_url: "https://api.experian.com"
+        timeout_seconds: 10
+        retry_attempts: 5
+        circuit_breaker_enabled: true
+      equifax:
+        base_url: "https://api.equifax.com"
+        timeout_seconds: 10
+        retry_attempts: 5
+        circuit_breaker_enabled: true
+      transunion:
+        base_url: "https://api.transunion.com"
+        timeout_seconds: 10
+        retry_attempts: 5
+        circuit_breaker_enabled: true
+    
+    open_banking:
+      plaid:
+        base_url: "https://production.plaid.com"
+        environment: "production"
+      yodlee:
+        base_url: "https://api.yodlee.com"
+        environment: "production"
+      truelayer:
+        base_url: "https://api.truelayer.com"
+        environment: "production"
+  
+  # Data Quality Thresholds (Strictest)
+  data_quality:
+    completeness_threshold: 0.98
+    accuracy_threshold: 0.99
+    timeliness_threshold_hours: 1
+    freshness_threshold_hours: 6
+    automated_remediation: true
+  
+  # GDPR Configuration (Full Compliance)
+  gdpr:
+    default_retention_days: 365
+    anonymization_enabled: true
+    consent_required_regions: ["EU", "UK", "CA"]
+    data_residency_enforcement: true
+    right_to_be_forgotten_enabled: true
+    data_portability_enabled: true
+    breach_notification_enabled: true
+  
+  # Security Configuration
+  security:
+    encryption_at_rest: true
+    encryption_in_transit: true
+    mfa_required: true
+    ip_whitelist_enabled: true
+    audit_logging: true
+    penetration_testing: true
+  
+  # Monitoring (Full Observability)
+  monitoring:
+    datadog:
+      enabled: true
+      api_key_secret: "datadog-api-key-prod"
+      custom_dashboards: true
+      anomaly_detection: true
+    
+    slack:
+      enabled: true
+      webhook_secret: "slack-webhook-prod"
+      channel: "#data-eng-alerts"
+      escalation_channel: "#critical-alerts"
+    
+    email_alerts:
+      enabled: true
+      recipients: ["prod-alerts@company.com", "data-team-lead@company.com"]
+      escalation_recipients: ["engineering-manager@company.com"]
+    
+    pagerduty:
+      enabled: true
+      service_key_secret: "pagerduty-service-key"
+      escalation_policy: "data-engineering-escalation"
+  
+  # SLA Configuration
+  sla:
+    pipeline_completion_hours: 2
+    data_freshness_hours: 1
+    api_response_time_ms: 500
+    uptime_percentage: 99.9
+    recovery_time_minutes: 15
+  
+  # Disaster Recovery
+  disaster_recovery:
+    backup_frequency_hours: 6
+    backup_retention_days: 30
+    cross_region_replication: true
+    automated_failover: true
+    rpo_hours: 1  # Recovery Point Objective
+    rto_hours: 2  # Recovery Time Objective
+
+# Global Configuration (applies to all environments)
+global:
+  # Application Metadata
+  application:
+    name: "financial-data-pipeline"
+    version: "2.1.0"
+    team: "data-engineering"
+    cost_center: "technology"
+  
+  # Common Data Sources
+  data_sources:
+    credit_bureaus: ["experian", "equifax", "transunion"]
+    regions: ["US", "EU", "UK", "CA", "APAC"]
+    currencies: ["USD", "EUR", "GBP", "CAD", "AUD"]
+  
+  # Regulatory Frameworks
+  compliance:
+    frameworks: ["SOX", "GDPR", "BASEL_III", "CCPA", "PCI_DSS"]
+    audit_retention_years: 7
+    data_classification_levels: ["public", "internal", "confidential", "restricted"]
+  
+  # Feature Flags (Most popular pattern for gradual rollouts)
+  feature_flags:
+    real_time_scoring: true
+    advanced_fraud_detection: true
+    ml_model_v2: true
+    kafka_streaming: true
+    enhanced_gdpr_compliance: true
+    automated_model_retraining: false
+    predictive_analytics: false
+  
+  # Common Thresholds
+  thresholds:
+    credit_score:
+      prime: 720
+      near_prime: 660
+      subprime: 600
+    
+    risk_tiers:
+      low: 0.3
+      medium: 0.6
+      high: 0.8
+    
+    fraud_scores:
+      review_threshold: 0.5
+      block_threshold: 0.8

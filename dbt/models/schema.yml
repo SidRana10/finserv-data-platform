@@ -1,0 +1,169 @@
+version: 2
+
+sources:
+  - name: salesforce
+    description: Salesforce CRM data ingested via Fivetran
+    tables:
+      - name: accounts
+        description: Customer account information from Salesforce
+        columns:
+          - name: id
+            description: Unique account identifier
+            tests:
+              - unique
+              - not_null
+          - name: name
+            description: Account name
+            tests:
+              - not_null
+          - name: annual_revenue
+            description: Annual revenue in USD
+            tests:
+              - dbt_utils.accepted_range:
+                  min_value: 0
+                  max_value: 1000000000000
+
+  - name: oracle_cdc
+    description: Oracle banking system data via CDC
+    tables:
+      - name: transactions
+        description: Banking transactions from core system
+        columns:
+          - name: transaction_id
+            description: Unique transaction identifier
+            tests:
+              - unique
+              - not_null
+          - name: customer_id
+            description: Customer identifier
+            tests:
+              - not_null
+          - name: transaction_amount
+            description: Transaction amount
+            tests:
+              - not_null
+
+  - name: credit_bureau
+    description: Credit bureau data from external APIs
+    tables:
+      - name: customer_scores
+        description: Customer credit scores and metrics
+        columns:
+          - name: customer_id
+            description: Customer identifier
+            tests:
+              - unique
+              - not_null
+          - name: credit_score
+            description: Credit score (300-850)
+            tests:
+              - dbt_utils.accepted_range:
+                  min_value: 300
+                  max_value: 850
+
+models:
+  - name: stg_salesforce_accounts
+    description: Cleaned and standardized Salesforce account data
+    columns:
+      - name: account_id
+        description: Unique account identifier
+        tests:
+          - unique
+          - not_null
+      - name: revenue_segment
+        description: Revenue-based customer segment
+        tests:
+          - accepted_values:
+              values: ['Small', 'Medium', 'Large', 'Enterprise']
+      - name: industry_standardized
+        description: Standardized industry classification
+        tests:
+          - not_null
+
+  - name: stg_oracle_transactions
+    description: Cleaned and enriched transaction data
+    columns:
+      - name: transaction_id
+        description: Unique transaction identifier
+        tests:
+          - unique
+          - not_null
+      - name: transaction_category
+        description: Standardized transaction category
+        tests:
+          - accepted_values:
+              values: ['DEBIT', 'CREDIT', 'TRANSFER', 'FEE', 'OTHER']
+      - name: transaction_amount
+        description: Transaction amount
+        tests:
+          - not_null
+
+  - name: customer_risk_assessment
+    description: Comprehensive customer risk assessment combining multiple data sources
+    columns:
+      - name: customer_id
+        description: Unique customer identifier
+        tests:
+          - unique
+          - not_null
+      - name: risk_score
+        description: Calculated risk score (0-1, higher = riskier)
+        tests:
+          - not_null
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 1
+      - name: risk_category
+        description: Risk categorization
+        tests:
+          - accepted_values:
+              values: ['Low', 'Medium', 'High']
+      - name: credit_score
+        description: Credit bureau score
+        tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+              max_value: 850
+              inclusive: true
+      - name: total_transactions_90d
+        description: Total transactions in last 90 days
+        tests:
+          - dbt_utils.accepted_range:
+              min_value: 0
+      - name: ctr_reporting_flag
+        description: Flag for Currency Transaction Reporting requirements
+        tests:
+          - accepted_values:
+              values: [0, 1]
+      - name: sar_review_flag  
+        description: Flag for Suspicious Activity Report review
+        tests:
+          - accepted_values:
+              values: [0, 1]
+
+# Data quality tests
+tests:
+  - name: assert_risk_score_distribution
+    description: Ensure risk score distribution is reasonable
+    sql: |
+      SELECT 
+        CASE 
+          WHEN high_risk_pct > 0.15 THEN 'FAIL: Too many high risk customers'
+          WHEN low_risk_pct < 0.60 THEN 'FAIL: Too few low risk customers'
+          ELSE 'PASS'
+        END AS test_result
+      FROM (
+        SELECT
+          SUM(CASE WHEN risk_category = 'High' THEN 1.0 ELSE 0 END) / COUNT(*) AS high_risk_pct,
+          SUM(CASE WHEN risk_category = 'Low' THEN 1.0 ELSE 0 END) / COUNT(*) AS low_risk_pct
+        FROM {{ ref('customer_risk_assessment') }}
+      )
+      WHERE test_result != 'PASS'
+
+  - name: assert_data_freshness
+    description: Ensure data is fresh (processed within last 24 hours)
+    sql: |
+      SELECT 'FAIL: Data is stale' AS test_result
+      FROM {{ ref('customer_risk_assessment') }}
+      WHERE assessment_timestamp < CURRENT_TIMESTAMP - INTERVAL '24 hours'
+      LIMIT 1

@@ -1,0 +1,105 @@
+# Great Expectations Configuration
+# Most popular data quality framework for modern data pipelines
+
+# Data Context Configuration
+config_version: 3.0
+
+# Datasources - where your data lives
+datasources:
+  salesforce_data:
+    class_name: Datasource
+    module_name: great_expectations.datasource
+    execution_engine:
+      class_name: SqlAlchemyExecutionEngine
+      module_name: great_expectations.execution_engine
+      connection_string: ${SNOWFLAKE_CONNECTION_STRING}
+    data_connectors:
+      default_inferred_data_connector:
+        class_name: InferredAssetSqlDataConnector
+        module_name: great_expectations.datasource.data_connector
+
+  oracle_transactions:
+    class_name: Datasource
+    module_name: great_expectations.datasource
+    execution_engine:
+      class_name: SqlAlchemyExecutionEngine
+      module_name: great_expectations.execution_engine
+      connection_string: ${SNOWFLAKE_CONNECTION_STRING}
+    data_connectors:
+      default_inferred_data_connector:
+        class_name: InferredAssetSqlDataConnector
+        module_name: great_expectations.datasource.data_connector
+
+  credit_bureau_data:
+    class_name: Datasource
+    module_name: great_expectations.datasource
+    execution_engine:
+      class_name: SqlAlchemyExecutionEngine
+      module_name: great_expectations.execution_engine
+      connection_string: ${SNOWFLAKE_CONNECTION_STRING}
+    data_connectors:
+      default_inferred_data_connector:
+        class_name: InferredAssetSqlDataConnector
+        module_name: great_expectations.datasource.data_connector
+
+# Expectations Store - where validation rules are stored
+expectations_store_name: expectations_S3_store
+expectations_stores:
+  expectations_S3_store:
+    class_name: ExpectationsStore
+    store_backend:
+      class_name: S3StoreBackend
+      bucket: financial-data-governance
+      prefix: great_expectations/expectations/
+
+# Validations Store - where validation results are stored  
+validations_store_name: validations_S3_store
+validations_stores:
+  validations_S3_store:
+    class_name: ValidationsStore
+    store_backend:
+      class_name: S3StoreBackend
+      bucket: financial-data-governance
+      prefix: great_expectations/validations/
+
+# Evaluation Parameter Store
+evaluation_parameter_store_name: evaluation_parameter_store
+evaluation_parameter_stores:
+  evaluation_parameter_store:
+    class_name: EvaluationParameterStore
+
+# Data Docs - documentation and reporting
+data_docs_sites:
+  s3_site:
+    class_name: SiteBuilder
+    show_how_to_buttons: true
+    store_backend:
+      class_name: S3StoreBackend
+      bucket: financial-data-governance
+      prefix: great_expectations/data_docs/
+    site_index_builder:
+      class_name: DefaultSiteIndexBuilder
+
+# Checkpoint Store - for running validation suites
+checkpoint_store_name: checkpoint_S3_store
+checkpoint_stores:
+  checkpoint_S3_store:
+    class_name: CheckpointStore
+    store_backend:
+      class_name: S3StoreBackend
+      bucket: financial-data-governance
+      prefix: great_expectations/checkpoints/
+
+# Profiler Store - for automated expectation generation
+profiler_store_name: profiler_S3_store
+profiler_stores:
+  profiler_S3_store:
+    class_name: ProfilerStore
+    store_backend:
+      class_name: S3StoreBackend
+      bucket: financial-data-governance
+      prefix: great_expectations/profilers/
+
+# Anonymous usage statistics (can be disabled)
+anonymous_usage_statistics:
+  enabled: false

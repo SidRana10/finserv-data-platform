@@ -1,0 +1,66 @@
+name: 'financial_services_pipeline'
+version: '1.0.0'
+config-version: 2
+
+# This setting configures which "profile" dbt uses for this project.
+profile: 'financial_services'
+
+# These configurations specify where dbt should look for different types of files.
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+target-path: "target"
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+# Configuring models
+models:
+  financial_services_pipeline:
+    # Config indicated by + and applies to all files under models/staging/
+    staging:
+      +materialized: view
+      +schema: staging
+    
+    # Config for models under models/marts/
+    marts:
+      +materialized: table
+      +schema: marts
+      
+    # Config for risk assessment models
+    risk:
+      +materialized: table
+      +schema: risk
+      +post-hook: "GRANT SELECT ON {{ this }} TO ROLE BI_READER"
+
+# Test configurations
+tests:
+  +store_failures: true
+  +schema: test_failures
+
+# Documentation
+docs:
+  financial_services_pipeline:
+    +enabled: true
+
+# Variables for different environments
+vars:
+  # Development variables
+  start_date: '2024-01-01'
+  end_date: '2024-12-31'
+  
+  # Data quality thresholds
+  data_quality:
+    completeness_threshold: 0.95
+    accuracy_threshold: 0.98
+    timeliness_threshold_hours: 2
+    
+  # Risk model parameters  
+  risk_model:
+    version: 'v2.1'
+    high_risk_threshold: 0.7
+    medium_risk_threshold: 0.4
